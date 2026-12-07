@@ -1,0 +1,282 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Kalkulačka materiálu</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;800&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: zadávací řádky vlevo → výsledky vpravo (jako „Vlož hodnoty / Výsledková část“ v původním Excelu), skupiny PAPÍR / PLAST v záložkách */
+:root{
+  --bg:#f3f4f6; --surface:#ffffff; --line:#d9dce3; --fg:#1b1e26; --muted:#5d6472;
+  --papir:#b8641a; --papir-soft:#fbefe3;
+  --plast:#0b7fa6; --plast-soft:#e2f3f9;
+  --eur:#5a4fb3; --eur-soft:#ecebfa;
+  --accent:var(--papir); --accent-soft:var(--papir-soft);
+  --input-bg:#fffdf6;
+  --f-display:"Archivo", "Segoe UI", system-ui, sans-serif;
+  --f-body:"Archivo", "Segoe UI", system-ui, sans-serif;
+  --f-num:"IBM Plex Mono", ui-monospace, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#14161b; --surface:#1d2027; --line:#323743; --fg:#e8eaef; --muted:#9aa1ae;
+  --papir:#e8964f; --papir-soft:#3a2a1b; --plast:#4cc0e6; --plast-soft:#16303a;
+  --eur:#a39af0; --eur-soft:#2a2746; --input-bg:#171a20; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#14161b; --surface:#1d2027; --line:#323743; --fg:#e8eaef; --muted:#9aa1ae;
+  --papir:#e8964f; --papir-soft:#3a2a1b; --plast:#4cc0e6; --plast-soft:#16303a;
+  --eur:#a39af0; --eur-soft:#2a2746; --input-bg:#171a20; color-scheme:dark}
+
+[hidden]{display:none!important}
+body{background:var(--bg);color:var(--fg);font-family:var(--f-body);font-size:15px;line-height:1.45}
+.wrap{max-width:1040px;margin:0 auto;padding-block:28px 48px;
+  padding-left:max(16px, env(safe-area-inset-left, 0px));padding-right:max(16px, env(safe-area-inset-right, 0px))}
+body[data-group="papir"]{--accent:var(--papir);--accent-soft:var(--papir-soft)}
+body[data-group="plast"]{--accent:var(--plast);--accent-soft:var(--plast-soft)}
+
+header{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:16px;margin-bottom:20px}
+h1{font-family:var(--f-display);font-weight:800;font-size:clamp(24px,4vw,32px);letter-spacing:-.01em;margin:0;text-wrap:balance}
+h1 small{display:block;font-size:12px;font-weight:500;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-bottom:4px}
+.tabs{display:flex;gap:4px;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:4px;flex-wrap:wrap}
+.tabs button{font:600 13px/1 var(--f-body);letter-spacing:.08em;text-transform:uppercase;border:0;background:transparent;color:var(--muted);padding:10px 16px;border-radius:7px;cursor:pointer}
+.tabs button[aria-selected="true"]{background:var(--accent);color:var(--surface)}
+.tabs button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+.panel{display:grid;gap:14px}
+.block{background:var(--surface);border:1px solid var(--line);border-radius:10px;display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr)}
+.block > div{padding:16px 18px;min-width:0}
+.block .in{border-right:1px solid var(--line)}
+.block .out{background:var(--accent-soft);border-radius:0 10px 10px 0}
+.block h2{font:600 12px/1.2 var(--f-body);letter-spacing:.12em;text-transform:uppercase;color:var(--accent);margin:0 0 12px}
+.block .out h2{color:var(--muted)}
+@media (max-width:720px){
+  .block{grid-template-columns:1fr}
+  .block .in{border-right:0;border-bottom:1px solid var(--line)}
+  .block .out{border-radius:0 0 10px 10px}
+}
+
+.fields{display:flex;flex-wrap:wrap;gap:12px}
+.field{display:flex;flex-direction:column;gap:4px;min-width:0;flex:1 1 110px}
+.field label{font-size:12px;color:var(--muted)}
+.field .box{display:flex;align-items:center;border:1px solid var(--line);border-radius:7px;background:var(--input-bg);overflow:hidden}
+.field .box:focus-within{border-color:var(--accent);box-shadow:0 0 0 2px color-mix(in srgb, var(--accent) 25%, transparent)}
+.field input,.field select{flex:1;min-width:0;border:0;background:transparent;color:var(--fg);font:500 16px/1 var(--f-num);padding:10px;outline:none;font-variant-numeric:tabular-nums}
+.field select{font-family:var(--f-body);font-size:15px;cursor:pointer}
+.field .unit{font:400 12px/1 var(--f-num);color:var(--muted);padding:0 10px 0 2px;white-space:nowrap}
+.field input.bad{color:#c62828}
+.conv .field .box:has(input.src){border-color:var(--accent)}
+.conv .field input{font-size:20px;padding:12px 10px}
+.conv .in{background:var(--surface);border-radius:10px}
+.x{align-self:flex-end;padding-bottom:12px;color:var(--muted);flex:0 0 auto}
+
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:7px;overflow:hidden;margin-bottom:12px}
+.seg button{font:500 13px/1 var(--f-body);border:0;background:transparent;color:var(--muted);padding:8px 12px;cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--accent);color:var(--surface)}
+
+.res{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px 16px}
+.r .k{font-size:12px;color:var(--muted)}
+.r .v{font:500 19px/1.25 var(--f-num);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.r .v span{font-size:12px;color:var(--muted);margin-left:4px}
+.r.main .v{font-size:22px;color:var(--accent);font-weight:500}
+.hint{font-size:12px;color:var(--muted);margin:10px 0 0}
+.note{font-size:13px;color:var(--muted);margin:6px 0 0;max-width:70ch}
+footer{margin-top:22px;font-size:12px;color:var(--muted);display:flex;flex-wrap:wrap;gap:8px 18px;justify-content:space-between}
+footer button{font:500 12px var(--f-body);background:none;border:1px solid var(--line);color:var(--muted);border-radius:6px;padding:6px 10px;cursor:pointer}
+@media (prefers-reduced-motion:no-preference){.tabs button,.seg button{transition:background .15s,color .15s}}
+</style>
+
+<div class="wrap">
+  <header>
+    <h1><small>Integraf · převod archy ↔ kg ↔ metry</small>Kalkulačka materiálu</h1>
+    <div class="tabs" role="tablist" aria-label="Skupina materiálu">
+      <button role="tab" id="tab-plast" data-g="plast">Plast</button>
+      <button role="tab" id="tab-papir" data-g="papir">Papír</button>
+    </div>
+  </header>
+  <main id="app"></main>
+  <footer>
+    <span>Hodnoty se ukládají jen v tomto prohlížeči. Desetinná čárka i tečka fungují.</span>
+    <button id="reset" type="button">Obnovit výchozí hodnoty</button>
+  </footer>
+</div>
+
+<script src="api.js"></script>
+<script src="bobr-bar.js"></script>
+<script>
+(async function(){
+  const me = await requireAuth("index.html");
+  if(!me) return;
+  const perm = (me.permissions||[]).find(p=>p.app_key==="kalkulacka");
+  if(!me.is_admin && !perm){
+    document.body.innerHTML='<p style="padding:26px;font:16px system-ui">Nem\u00e1\u0161 p\u0159\u00edstup k t\u00e9to aplikaci. <a href="index.html">Zp\u011bt na panel</a></p>';
+    return;
+  }
+  const rl = me.is_admin ? "admin" : (perm && perm.role==="edit" ? "editace" : "n\u00e1hled");
+  BOBR.mountBar({ appName:"Kalkula\u010dka materi\u00e1lu", role:rl });
+})();
+</script>
+<script>
+/* ============================================================
+   MaterialCalc — čisté výpočty, bez DOM. Připraveno k přenosu do BOBRa.
+   Jednotky: formát archu v cm (šíře role = šířka archu), gramáž g/m², hmotnosti v kg, délka v m.
+   ============================================================ */
+const MaterialCalc = {
+  sheetArea(f){ return (f.widthCm * f.heightCm) / 10000; },        // m² na 1 arch
+  meterArea(f){ return f.widthCm / 100; },                      // m² na 1 běžný metr
+  sheetKg(f){ return this.sheetArea(f) * f.gsm / 1000; },          // kg na 1 arch
+  meterKg(f){ return this.meterArea(f) * f.gsm / 1000; },          // kg na 1 bm
+  // libovolná veličina → kg
+  toKg(f, src, v){ return src === 'kg' ? v : src === 'sheets' ? v * this.sheetKg(f) : v * this.meterKg(f); },
+  // ze kterékoli veličiny spočítá všechny tři
+  convert(f, src, v){
+    const kg = this.toKg(f, src, v);
+    const sk = this.sheetKg(f), mk = this.meterKg(f);
+    return { kg, sheets: sk > 0 ? kg / sk : NaN, meters: mk > 0 ? kg / mk : NaN };
+  }
+};
+
+/* ------------------------- data ------------------------- */
+// plastové materiály Integraf: kód, gramáž g/m²
+const PLASTICS = [
+  ['LIT55', 'LIT 55', 50.1],
+  ['ETH57', 'ETH 57', 51],
+  ['LIM60', 'LIM 60', 37.2],
+  ['EUP50', 'EUP 50', 27.5],
+  ['EUP60', 'EUP 60', 33],
+  ['ELR70', 'ELR 70', 59.8],
+  ['X',     'Jiný materiál (zadat gramáž)', null]
+];
+const DEFAULTS = {
+  group:'plast',
+  papir:{ gsm:55, widthCm:100, heightCm:70, src:'sheets', value:7000 },
+  plast:{ material:'LIT55', gsm:50.1, widthCm:100, heightCm:70, src:'sheets', value:5000 }
+};
+const KEY = 'integraf-kalkulacka-materialu-v5';
+let S;
+try {
+  const saved = JSON.parse(localStorage.getItem(KEY) || '{}');
+  S = structuredClone(DEFAULTS);
+  ['papir','plast'].forEach(g => Object.assign(S[g], saved[g] || {}));
+} catch(e){ S = structuredClone(DEFAULTS); }
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e){} };
+
+/* ------------------------- formátování ------------------------- */
+const nf = (d) => new Intl.NumberFormat('cs-CZ', { minimumFractionDigits: 0, maximumFractionDigits: d });
+const fmt = (v, d=2) => Number.isFinite(v) ? nf(d).format(v) : '—';
+const fmtIn = (v, d) => Number.isFinite(v) ? nf(d).format(v) : '';
+// akceptuje 1234,5 · 1 234,5 · 1.234,5 · 1234.5 · 1.000 (tečka jako oddělovač tisíců)
+const parse = (s) => {
+  let t = String(s).replace(/\s/g, '');
+  if (t.includes(',')) t = t.replace(/\./g, '').replace(',', '.');
+  else if (/^\d{1,3}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, '');
+  const v = Number(t); return t !== '' && Number.isFinite(v) ? v : NaN;
+};
+const DEC = { sheets:0, kg:2, meters:1 };
+
+/* ------------------------- šablony ------------------------- */
+const field = (g, k, label, unit, attrs='') =>
+  `<div class="field"><label for="${g}-${k}">${label}</label><div class="box">
+   <input id="${g}-${k}" data-g="${g}" ${attrs} inputmode="decimal" autocomplete="off">
+   <span class="unit">${unit}</span></div></div>`;
+const out = (id, label, cls='') => `<div class="r ${cls}"><div class="k">${label}</div><div class="v" id="${id}"></div></div>`;
+
+function materialPanel(g){
+  const isPlast = g === 'plast';
+  const matFields = isPlast
+    ? `<div class="field" style="flex-basis:100%"><label for="plast-material">Materiál</label><div class="box">
+         <select id="plast-material">${PLASTICS.map(p=>`<option value="${p[0]}">${p[1]}${p[2]?` · ${String(p[2]).replace('.',',')} g/m²`:''}</option>`).join('')}</select></div></div>
+       ${field(g,'gsm','Gramáž','g/m²','data-k="gsm"')}`
+    : field(g,'gsm','Gramáž','g/m²','data-k="gsm"');
+  return `
+  <section class="block"><div class="in">
+      <h2>${isPlast ? 'Plast' : 'Papír'} · materiál a formát</h2>
+      <div class="fields">${matFields}</div>
+      <div class="fields" style="margin-top:12px">${field(g,'widthCm','Šířka archu','cm','data-k="widthCm"')}<span class="x">×</span>${field(g,'heightCm','Výška archu','cm','data-k="heightCm"')}</div>
+    </div><div class="out"><h2>Výsledek</h2><div class="res">
+      ${out(`${g}-sheetKg`,'Hmotnost 1 archu','main')}
+      ${out(`${g}-sheetsPerKg`,'Archů do 1 kg','main')}
+      ${out(`${g}-meterKg`,'Hmotnost 1 bm')}
+      ${out(`${g}-metersPerKg`,'Metrů do 1 kg')}
+    </div>${isPlast ? '<p class="hint">Gramáž se doplní podle materiálu. U jiného materiálu ji zadejte ručně.</p>' : ''}<p class="hint">Šíře role = šířka archu.</p></div></section>
+
+  <section class="block conv"><div class="in" style="grid-column:1/-1;border-right:0">
+      <h2>Převod · vyplňte kterékoli pole</h2>
+      <div class="fields">
+        ${field(g,'sheets','Archy','archů','data-q="sheets"')}<span class="x">⇄</span>
+        ${field(g,'kg','Hmotnost','kg','data-q="kg"')}<span class="x">⇄</span>
+        ${field(g,'meters','Délka','m','data-q="meters"')}
+      </div>
+      <p class="hint" id="${g}-tons"></p>
+  </div></section>`;
+}
+
+/* ------------------------- render ------------------------- */
+const app = document.getElementById('app');
+app.innerHTML = `<div class="panel" id="p-papir">${materialPanel('papir')}</div>
+                 <div class="panel" id="p-plast">${materialPanel('plast')}</div>`;
+
+const $ = (id) => document.getElementById(id);
+const set = (id, v, unit) => { const el = $(id); if (el) el.innerHTML = v + (unit ? `<span>${unit}</span>` : ''); };
+
+document.querySelectorAll('input[data-k]').forEach(inp => {
+  const v = S[inp.dataset.g][inp.dataset.k];
+  inp.value = Number.isFinite(v) ? String(v).replace('.', ',') : '';
+});
+['papir','plast'].forEach(g => { const st = S[g]; $(`${g}-${st.src}`).value = fmtIn(st.value, DEC[st.src]); });
+$('plast-material').value = S.plast.material;
+
+function update(){
+  document.body.dataset.group = S.group;
+  document.querySelectorAll('.tabs button').forEach(b => b.setAttribute('aria-selected', b.dataset.g === S.group));
+  ['papir','plast'].forEach(g => $('p-'+g).hidden = g !== S.group);
+
+  ['papir','plast'].forEach(g => {
+    const st = S[g];
+    if (g === 'plast') $('plast-gsm').readOnly = st.material !== 'X';
+
+    const sk = MaterialCalc.sheetKg(st), mk = MaterialCalc.meterKg(st);
+    set(`${g}-sheetKg`, fmt(sk, 5), 'kg');
+    set(`${g}-sheetsPerKg`, fmt(sk > 0 ? 1/sk : NaN, 2), 'archů');
+    set(`${g}-meterKg`, fmt(mk, 5), 'kg');
+    set(`${g}-metersPerKg`, fmt(mk > 0 ? 1/mk : NaN, 2), 'm');
+
+    const r = MaterialCalc.convert(st, st.src, st.value);
+    ['sheets','kg','meters'].forEach(q => {
+      const inp = $(`${g}-${q}`);
+      inp.classList.toggle('src', q === st.src);
+      if (q !== st.src) inp.value = fmtIn(r[q], DEC[q]);
+    });
+    $(`${g}-tons`).textContent = Number.isFinite(r.kg) ? `= ${fmt(r.kg/1000, 4)} t · plocha ${fmt(r.kg / st.gsm * 1000, 1)} m²` : '';
+  });
+  save();
+}
+
+/* ------------------------- události ------------------------- */
+app.addEventListener('input', ev => {
+  const t = ev.target, g = t.dataset.g;
+  if (!g || t.tagName === 'SELECT') return;
+  const v = parse(t.value);
+  t.classList.toggle('bad', t.value.trim() !== '' && !Number.isFinite(v));
+  if (t.dataset.k) S[g][t.dataset.k] = v;
+  if (t.dataset.q) { S[g].src = t.dataset.q; S[g].value = v; }
+  update();
+});
+$('plast-material').addEventListener('change', ev => {
+  S.plast.material = ev.target.value;
+  const p = PLASTICS.find(x => x[0] === S.plast.material);
+  if (p && p[2] != null){ S.plast.gsm = p[2]; $('plast-gsm').value = String(p[2]).replace('.', ','); }
+  update();
+  if (S.plast.material === 'X') $('plast-gsm').focus();
+});
+document.querySelector('.tabs').addEventListener('click', ev => {
+  const b = ev.target.closest('button'); if (!b) return;
+  S.group = b.dataset.g; update();
+});
+$('reset').addEventListener('click', () => {
+  const g = S.group; S = structuredClone(DEFAULTS); S.group = g; delete S._;
+  document.querySelectorAll('input[data-k]').forEach(inp => { inp.value = String(S[inp.dataset.g][inp.dataset.k]).replace('.', ','); inp.classList.remove('bad'); });
+  ['papir','plast'].forEach(x => { $(`${x}-${S[x].src}`).value = fmtIn(S[x].value, DEC[S[x].src]); });
+  $('plast-material').value = S.plast.material; update();
+});
+update();
+</script>
+
+</body></html>

@@ -405,6 +405,7 @@
 <footer>Integraf, s.&nbsp;r.&nbsp;o. &nbsp;·&nbsp; Analýza produktivity strojů &nbsp;·&nbsp; běží lokálně v prohlížeči</footer>
 
 <script src="api.js"></script>
+<script src="bobr-bar.js"></script>
 <script>
 (async function(){
   const me = await requireAuth("index.html");
@@ -415,16 +416,7 @@
     return;
   }
   const rl = me.is_admin ? "admin" : (perm && perm.role==="edit" ? "editace" : "n\u00e1hled");
-  const ready = fn => (document.readyState==="loading") ? document.addEventListener("DOMContentLoaded",fn) : fn();
-  ready(()=>{
-    const bar=document.createElement("div");
-    bar.style.cssText="position:fixed;top:8px;right:10px;z-index:99999;display:flex;gap:6px;align-items:center;font:12px system-ui";
-    bar.innerHTML='<a href="index.html" style="color:#333;text-decoration:none;background:#fff;border:1px solid #ccc;border-radius:6px;padding:4px 8px">\u2190 BOBR</a>'
-      +'<span style="background:#fff;border:1px solid #ccc;border-radius:6px;padding:4px 8px;color:#777">'+rl+'</span>'
-      +'<button id="bobrLogout" style="background:#fff;border:1px solid #ccc;border-radius:6px;padding:4px 8px;cursor:pointer;color:#333">Odhl\u00e1sit</button>';
-    document.body.appendChild(bar);
-    document.getElementById("bobrLogout").onclick=()=>signOut("index.html");
-  });
+  BOBR.mountBar({ appName:"Produktivita", role:rl });
 })();
 </script>
 

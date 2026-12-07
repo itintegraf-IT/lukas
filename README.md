@@ -7,19 +7,24 @@
 
 ## Aplikace a role
 - Role **view** = jen náhled, **edit** = úpravy a ukládání, **admin** = plný přístup ke všem aplikacím včetně **obnovy dat ze zálohy** (import), který ostatním není dostupný.
-- **Obsazení směn** a **produktivita** převedeny přímo. **KPI** a **Tiskové stroje** si drží data v mnoha klíčích `localStorage`, proto ukládají přímo na server přes `server-store.js` (data se drží v paměti a synchronizují se serverem, ne v úložišti prohlížeče – bez limitu velikosti; jejich vnitřní logika zůstala nedotčená).
+- **Aplikace:** KPI, Produktivita, Obsazení směn, Tiskové stroje, Hodnocení zaměstnanců, Kalkulačka materiálu. Novou přidáš jedním řádkem v poli `APPS` v `index.html`, řádkem v `admin.html` a přidělením práv.
+- **Ukládání na server** (sdílená data): KPI, Tiskové stroje a Hodnocení přes `server-store.js`; Obsazení směn přes `api.js`. **Produktivita** jen zpracovává nahraný soubor (nic neukládá). **Kalkulačka** si pamatuje poslední zadání jen lokálně v prohlížeči (osobní pohodlí, nesdílí se).
+- **Horní pruh** `bobr-bar.js` je společný pro všechny aplikace — návrat na panel, role a odhlášení. Je v toku stránky (ne plovoucí), takže nepřekrývá rozhraní aplikací.
 
 ## Struktura repozitáře
 ```
 bobr/
 ├─ public/              # statické soubory (servíruje je backend)
 │  ├─ index.html        # portál: přihlášení + menu
-│  ├─ smeny.html        # Obsazení směn (kanál Y)
-│  ├─ kpi.html          # KPI (kanál C) – zrcadlení localStorage
-│  ├─ produktivita.html # Produktivita (kanál M) – jen přihlášení, nic neukládá
-│  ├─ stroje.html       # Tiskové stroje (kanál K) – zrcadlení localStorage
-│  ├─ api.js            # datová vrstva (smeny, produktivita)
-│  ├─ server-store.js   # přímé ukládání na server (kpi, stroje)
+│  ├─ smeny.html        # Obsazení směn (ukládá přes api.js)
+│  ├─ kpi.html          # KPI (server-store.js)
+│  ├─ produktivita.html # Produktivita – jen přihlášení, nic neukládá
+│  ├─ stroje.html       # Tiskové stroje (server-store.js)
+│  ├─ hodnoceni.html    # Hodnocení zaměstnanců (server-store.js)
+│  ├─ kalkulacka.html   # Kalkulačka materiálu – jen přihlášení, data lokálně
+│  ├─ api.js            # datová vrstva (smeny, produktivita, kalkulacka – přihlášení)
+│  ├─ server-store.js   # přímé ukládání na server (kpi, stroje, hodnoceni)
+│  ├─ bobr-bar.js       # společný horní pruh (návrat/role/odhlášení)
 │  └─ logo.png
 ├─ api/                 # backend (Node.js)
 │  ├─ server.js  db.js  adduser.js  grant.js  config.example.env  package.json

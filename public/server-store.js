@@ -68,8 +68,8 @@
   }
 
   // --- ukládání na server (odloženě po změnách) ---
-  var saveTimer = null, saveState = "";
-  function setSaveState(s){ saveState = s; var el = document.getElementById("bobrSave"); if (el){ el.textContent = s; el.style.color = (s.indexOf("neuloženo")>=0) ? "#d00" : "#2a7"; } }
+  var saveTimer = null, barApi = null;
+  function setSaveState(s){ if (barApi) barApi.setSaveState(s); }
   function scheduleSave(){
     if (!canEdit) return;
     clearTimeout(saveTimer);
@@ -102,26 +102,14 @@
     Object.defineProperty(window, "localStorage", { configurable: true, get: function(){ return shim; } });
   } catch (e) { console.error("BOBR: localStorage se nepodařilo podstrčit:", e); }
 
-  // --- lišta BOBR + skrytí obnovy ze zálohy pro neadminy ---
+  // --- sdílený horní pruh BOBR + skrytí obnovy ze zálohy pro neadminy ---
+  var rl = isAdmin ? "admin" : (canEdit ? "editace" : "náhled");
+  barApi = BOBR.mountBar({ appName: window.BOBR_APP_NAME || "", role: rl });
+
   var ready = function(fn){ (document.readyState === "loading") ? document.addEventListener("DOMContentLoaded", fn) : fn(); };
-  ready(function(){
-    var rl = isAdmin ? "admin" : (canEdit ? "editace" : "náhled");
-    var bar = document.createElement("div");
-    bar.style.cssText = "position:fixed;top:8px;right:10px;z-index:99999;display:flex;gap:6px;align-items:center;font:12px system-ui";
-    bar.innerHTML =
-      '<span id="bobrSave" style="font:11px system-ui"></span>' +
-      '<a href="index.html" style="color:#333;text-decoration:none;background:#fff;border:1px solid #ccc;border-radius:6px;padding:4px 8px">← BOBR</a>' +
-      '<span style="background:#fff;border:1px solid #ccc;border-radius:6px;padding:4px 8px;color:#777">' + rl + '</span>' +
-      '<button id="bobrLogout" style="background:#fff;border:1px solid #ccc;border-radius:6px;padding:4px 8px;cursor:pointer;color:#333">Odhlásit</button>';
-    document.body.appendChild(bar);
-    setSaveState(saveState);
-    document.getElementById("bobrLogout").onclick = function(){
-      fetch("/api/logout", { method:"POST", credentials:"include" }).catch(function(){}).then(function(){ location.replace("index.html"); });
-    };
-    if (!isAdmin) {
-      (window.BOBR_RESTORE_HIDE || []).forEach(function(sel){
-        document.querySelectorAll(sel).forEach(function(el){ el.style.display = "none"; });
-      });
-    }
+  if (!isAdmin) ready(function(){
+    (window.BOBR_RESTORE_HIDE || []).forEach(function(sel){
+      document.querySelectorAll(sel).forEach(function(el){ el.style.display = "none"; });
+    });
   });
 })();
