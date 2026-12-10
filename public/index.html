@@ -5,237 +5,272 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>BOBR — řídicí panel</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
 <style>
-  :root{
-    --press:#15171b; --panel:#1c1f25; --line:#2b2f38;
-    --paper:#f2f0ec; --muted:#8b929c;
-    --accent:#e0623a;
-    --mono:"Space Mono", ui-monospace, "SFMono-Regular", "Cascadia Code", monospace;
-    --sans:"Inter","Segoe UI",system-ui,sans-serif;
-  }
+  :root{ --pixel:"Press Start 2P", ui-monospace, monospace; --sans:"Inter","Segoe UI",system-ui,sans-serif; }
   *{box-sizing:border-box}
-  html,body{height:100%}
-  body{
-    margin:0; background:var(--press); color:var(--paper);
-    font:15px/1.5 var(--sans);
-    display:flex; align-items:center; justify-content:center; padding:28px;
-  }
-  /* soutiskové značky v rozích – tiskařský podpis */
-  .crop{position:fixed; width:20px; height:20px; pointer-events:none; opacity:.5}
-  .crop::before,.crop::after{content:""; position:absolute; background:var(--muted)}
-  .crop::before{width:100%; height:1px; top:9px} .crop::after{height:100%; width:1px; left:9px}
-  .crop.tl{top:18px; left:18px} .crop.tr{top:18px; right:18px}
-  .crop.bl{bottom:18px; left:18px} .crop.br{bottom:18px; right:18px}
+  html,body{margin:0;height:100%}
+  body{background:#05101f;color:#eef3fb;font-family:var(--sans);overflow:hidden}
+  canvas#sky{position:fixed;inset:0;width:100vw;height:100vh;z-index:0;display:block;image-rendering:pixelated}
+  #moon{position:fixed;z-index:1;image-rendering:pixelated;pointer-events:none;filter:drop-shadow(0 0 5px rgba(255,255,255,.3))}
 
-  .brand{display:flex; align-items:center; gap:12px; margin-bottom:26px}
-  .logo{display:block; height:auto; flex:0 0 auto}
-  .logo-sm{width:34px}
-  .brand--stack{flex-direction:column; gap:12px; text-align:center}
-  .brand--stack .logo{width:300px;max-width:88%}
-  .brand .wm{font:700 15px/1 var(--mono); letter-spacing:.34em; text-transform:uppercase}
-  .brand .sub{color:var(--muted); font:400 10.5px/1.3 var(--mono); letter-spacing:.06em; margin-top:4px}
+  .brand{position:fixed;top:40px;left:0;right:0;z-index:4;text-align:center;pointer-events:none}
+  .brand h1{margin:0;font:30px/1 var(--pixel);letter-spacing:2px;color:#fff;text-shadow:0 3px 0 #7a3b12,0 4px 0 #4a230a}
+  .brand .sub{margin-top:10px;font:8px/1.6 var(--pixel);color:#9fb3cc;letter-spacing:1px;text-transform:uppercase}
 
-  .screen{display:none; width:100%}
-  .screen.on{display:block}
+  /* horní lišta (jen v menu) */
+  .topbar{position:fixed;top:0;left:0;right:0;z-index:6;display:flex;justify-content:space-between;align-items:center;
+    gap:10px;padding:12px 16px;font:12px/1 var(--sans)}
+  .topbar .who{color:#b7c6da} .topbar .who b{color:#fff}
+  .pxbtn{font:8px/1.4 var(--pixel);text-transform:uppercase;color:#e7eefa;cursor:pointer;background:#17293f;border:0;
+    box-shadow:0 0 0 2px #0a1322, 3px 3px 0 0 #0a1322;padding:9px 11px}
+  .pxbtn:hover{background:#203a57} .pxbtn:active{transform:translate(2px,2px);box-shadow:0 0 0 2px #0a1322}
 
-  /* ---------- přihlášení ---------- */
-  #login{max-width:340px; margin:0 auto}
-  #login .card{background:var(--panel); border:1px solid var(--line); padding:26px 24px 24px}
+  /* klikatelné klády + chipy (menu) */
+  #overlay{position:fixed;inset:0;z-index:3}
+  .loghit{position:absolute;left:0;display:block;text-decoration:none;cursor:pointer}
+  .loghit .ring{position:absolute;inset:4px 2px;border-radius:40px;pointer-events:none;transition:box-shadow .12s,background .12s}
+  .loghit:hover .ring{box-shadow:0 0 0 3px #ffe08a, inset 0 0 40px rgba(255,255,255,.12)}
+  .loghit:focus-visible{outline:none} .loghit:focus-visible .ring{box-shadow:0 0 0 3px #ffe08a}
+  .chip{position:absolute;top:50%;transform:translateY(-50%);display:flex;align-items:center;gap:10px;
+    padding:9px 18px;border-radius:7px;white-space:nowrap;box-shadow:inset 0 0 0 2px rgba(0,0,0,.4), 0 2px 0 rgba(0,0,0,.35);transition:transform .12s}
+  .chip.name{left:34px;background:var(--cc);color:var(--ci);max-width:64%;overflow:hidden}
+  .chip.name .nm{font:800 16px/1 var(--sans);letter-spacing:1px;text-transform:uppercase}
+  .chip.name .ds{font:600 12px/1 var(--sans);opacity:.82;overflow:hidden;text-overflow:ellipsis}
+  .chip.name::before,.chip.name::after{content:"";position:absolute;width:4px;height:4px;border-radius:50%;background:rgba(0,0,0,.35);top:50%;margin-top:-2px}
+  .chip.name::before{left:7px} .chip.name::after{right:7px}
+  .chip.role{right:34px;font:8px/1.3 var(--pixel);text-transform:uppercase;color:#fff;letter-spacing:1px;background:var(--rc,rgba(10,12,16,.6))}
+  .loghit:hover .chip.name{transform:translateY(-50%) translateX(3px)}
+  #emptyNote{position:fixed;left:50%;top:46%;transform:translate(-50%,-50%);z-index:4;max-width:460px;text-align:center;
+    background:#0e1f35;border:2px solid #24405f;box-shadow:0 0 0 2px #0a1322,6px 6px 0 0 #0a1322;padding:22px 20px;
+    font:11px/1.7 var(--pixel);color:#ccd8ea}
+
+  /* přihlašovací / změna hesla panel – „stojí" na kládách */
+  .authwrap{position:fixed;z-index:4;left:54%;top:0;transform:translateX(-50%);width:330px;max-width:90vw}
+  .authwrap .card{background:#0e1f35;padding:22px 20px 20px;box-shadow:0 0 0 2px #0a1322, 6px 6px 0 0 #0a1322;border:2px solid #24405f}
+  .authwrap .hd{font:8px/1.5 var(--pixel);color:#8fb2da;text-transform:uppercase;letter-spacing:1px;text-align:center;margin-bottom:18px}
   .field{margin-bottom:14px}
-  .field label{display:block; font:700 10px/1 var(--mono); letter-spacing:.18em;
-    text-transform:uppercase; color:var(--muted); margin-bottom:6px}
-  .field input{width:100%; background:#101216; border:1px solid var(--line); color:var(--paper);
-    padding:11px 12px; font:15px/1 var(--sans); border-radius:0}
-  .field input:focus{outline:none; border-color:var(--c)}
-  .btn{width:100%; margin-top:6px; background:var(--paper); color:#101216; border:0;
-    padding:12px; font:700 12px/1 var(--mono); letter-spacing:.14em; text-transform:uppercase; cursor:pointer}
-  .btn:hover{background:#fff}
-  .btn:disabled{opacity:.5; cursor:default}
-  .err{min-height:18px; margin-top:12px; color:#ff6b6b; font-size:13px}
+  .field label{display:block;font:7px/1.4 var(--pixel);color:#9fb3cc;text-transform:uppercase;letter-spacing:1px;margin-bottom:7px}
+  .field input{width:100%;font:13px/1 var(--sans);padding:11px 10px;color:#eef3fb;background:#081628;border:0;box-shadow:inset 0 0 0 2px #24405f;outline:none}
+  .field input:focus{box-shadow:inset 0 0 0 2px #ffe08a}
+  .btn{width:100%;margin-top:4px;font:9px/1.4 var(--pixel);text-transform:uppercase;letter-spacing:1px;color:#1b1206;cursor:pointer;
+    background:#e8a33d;border:0;box-shadow:0 0 0 2px #0a1322, 4px 4px 0 0 #0a1322;padding:13px 11px}
+  .btn:hover{background:#f2b457} .btn:active{transform:translate(2px,2px);box-shadow:0 0 0 2px #0a1322}
+  .btn:disabled{opacity:.5;cursor:default}
+  .err{min-height:14px;margin-top:12px;font:7px/1.5 var(--pixel);color:#ff8a8a;text-align:center}
+  .foot{margin-top:16px;text-align:center;font:7px/1.5 var(--pixel);color:#fff4e0;letter-spacing:1px;
+    text-shadow:0 1px 0 #000,0 0 4px rgba(0,0,0,.9),1px 1px 0 #2a1708}
 
-  /* ---------- menu ---------- */
-  #menu{max-width:920px; margin:0 auto}
-  .topbar{display:flex; align-items:center; justify-content:space-between; margin-bottom:26px; flex-wrap:wrap; gap:12px}
-  .who{color:var(--muted); font:400 12px/1.4 var(--mono)}
-  .who b{color:var(--paper); font-weight:700}
-  .logout{background:none; border:1px solid var(--line); color:var(--muted);
-    padding:8px 14px; font:700 10px/1 var(--mono); letter-spacing:.14em; text-transform:uppercase; cursor:pointer}
-  .logout:hover{color:var(--paper); border-color:var(--muted)}
-
-  .grid{display:grid; grid-template-columns:repeat(auto-fill, minmax(250px,1fr)); gap:14px}
-  .tile{display:flex; gap:15px; align-items:center; text-decoration:none; color:inherit;
-    background:var(--panel); border:1px solid var(--line); padding:16px;
-    transition:border-color .15s, transform .15s}
-  .tile:hover{border-color:var(--accent); transform:translateY(-2px)}
-  .tile:focus-visible{outline:2px solid var(--accent); outline-offset:2px}
-  .swatch{width:52px; height:52px; flex:0 0 auto; display:flex; align-items:center; justify-content:center;
-    background:#101216; border:1px solid var(--line); color:var(--muted);
-    font:700 15px/1 var(--mono); letter-spacing:.04em; transition:color .15s, border-color .15s}
-  .tile:hover .swatch{color:var(--accent); border-color:var(--accent)}
-  .tile .nm{font:700 15px/1.2 var(--sans); letter-spacing:.01em}
-  .tile .ds{color:var(--muted); font-size:12.5px; margin-top:3px}
-  .tile .rl{margin-top:8px; display:inline-block; font:700 9px/1 var(--mono);
-    letter-spacing:.16em; text-transform:uppercase; padding:4px 7px; border:1px solid var(--line); color:var(--muted)}
-  .tile .rl.edit{color:var(--accent); border-color:var(--accent)}
-  /* dlaždice správy uživatelů – neutrální, odlišená od aplikací */
-  .tile.admin .swatch{color:var(--muted)}
-  .tile.admin:hover{border-color:var(--muted)}
-  .tile.admin:hover .swatch{color:var(--paper); border-color:var(--muted)}
-  .empty{color:var(--muted); text-align:center; padding:40px 0; font-size:14px}
-
-  @media(prefers-reduced-motion:reduce){ .tile{transition:none} .tile:hover{transform:none} }
+  /* přepínání obrazovek */
+  body:not(.mode-menu) .topbar, body:not(.mode-menu) #overlay, body:not(.mode-menu) #emptyNote{display:none}
+  body:not(.mode-login) #login{display:none}
+  body:not(.mode-changepw) #changepw{display:none}
+  body:not(.mode-menu) #emptyNote{display:none}
+  @media(max-width:560px){ .brand h1{font-size:22px} .chip .ds{display:none} }
 </style>
 </head>
-<body>
-  <span class="crop tl"></span><span class="crop tr"></span>
-  <span class="crop bl"></span><span class="crop br"></span>
+<body class="mode-login">
+<canvas id="sky"></canvas>
+<img id="moon" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAVkAAAFACAMAAAAh9f+6AAAAAXNSR0IB2cksfwAAAAlwSFlzAAALEwAACxMBAJqcGAAAAJ9QTFRFAAAA////////////////////AAAA////////AAAA////AAAA////AAAA////////////////////////////AAAAAAAA////////////////AAAA////////////////////////////AAAAAAAAAAAA////////////////////AAAAAAAA////////////AAAA////////////////CdwepgAAADV0Uk5TAG7o/fnFHMj/N8oRyQX3/vWI0/qUATS54bP8JFKe+9+f6/MjQyzdptXm+BoJZlrbAlfxobDYqIdtAAAFtUlEQVR4nO3dW4vkRBiA4Rl2cT2ysJ4VpUFEvFAU//9fEERF0QtbEG9UdNV1dT0SUtXprcw3VTm86Zn1fW8+NjNJZ57ei0nIVJ+fGdP5qU/gkU1ZKmWplKVSlkpZKmWplKVSlkpZKmWplKVSlkpZKmWplKVSlkpZKmWplKVSlkpZKmWplKVSlkpZKmWplKVSlkpZKmWplKVSlkpZKmWplKVSlkpZKmWprqbseTArX36AntTElKVSlkpZKmWplKVSlkpZqtPK3mLPIh32PnP0thc/UcpSKUulLJWyVMpSKUul7Go9meY/275s3400723yaspSKUulLJWyVMpSKUulLNVGso9v8zJt3UzzV/RVlKVSlkpZKmWplKVSlkpZKkj2mTT/ZA6/To+l+TNydGWVXT9lqZSlUpZKWSplqa6l7MIrg1vFv/9YdrhK+WR/WvWoyirLpSyVslTKUilLpSzVtZBdWfTuOodt7Il+/LjO0ZQdUpZKWSplqZSlUpZKWaqrKXunH78tO0qWvVtsv50me8WQ+n2dwyg7SlkqZamUpVKWSlkqZamumOyy3+XLK4T8zPDTxfZNZJ9K84dlh1F2lLJUylIpS6UslbJUylJdEdl0hTDzEiG60914ZVDuHjTz/Vh4xaBsmLLVlFX2OGWjlA1Ttpqyyh438wohmeQrgr+LL0eyBWV5gzxo5n3zfJny/bTdcsqGKVtN2SFllY1TNkzZasoO/Z9ln0/zl3m7J6LWJzYaRcu3uXiVif8LosdKGlM2TNkhZZW9JGVrKRum7JCyyl7SC2lOXEWscrY12WC3Clm+hT3zimHmHXBlqykbpqyyXcrWUraasmHKKtv1YpoTf43OK/0Wt7pnitaogic9lFV2QspWU7aWstWUHaesskcpW2uu7EtpTlwNNzjLkiiTBE96NN4gz2/IwnXUlFX2gpQdUraWstWUVfaClB1SttZpZW9f/F2HGq8Qoj/YSyk7TtnmlK2mbC1lqykb7qbsOGWbU7bay2lO/FiHRtlMcyPNfKXwSj/uVXYrUnZIWWXjlK2mrLJHKTtO2VrKVttY9tU0Jy5/G8iWd7izaF68oSDLu+U1eL8NXi1938L1gJUdp6yyRylbS9lqyo5TVtmjlK218UpojY8aR018DnqZbPAUdWvKhikbp+whZYeUjVI2TNk4ZQ8pOzRTdt1aV0ab1nNpfjNvd2XDlFW2S9nmlI1SNkxZZbuUbe61NL+7+MuVZ4Znlm+M55P/q/j6zCXPik78yWvKRikbpqyyXco2p2yUsmHKPqKyueKX8uiu8etpJuHaj16+Mf/2o7ac8DLZvMjb17P2PqTsKGXjlFW2IWXLlB2lbJyyyja068e+2LzO7+xl+c/8vqp837wnORZeIeSUHaWssl3Kzm7Xj32xWdnF7fqxLzYru7hdP/bFZmUXt+vHvtis7NotXKwhKvgA4lx+H59N8/yhUX0kI93F/3LWqY1SdkhZZddPWWWVPU5ZZddPWUo2rSe8LzZXrkfy7fYviu1vpZkNPl9wZuOUVbZLWWWV7VJW2TNlz5TtulayuZWEgwUn3k6zdge8OEpexS3/7J/OPq/LUlbZLmUPKUulLJWyVMpSKUs384mObJH/nu+TVY76ZpofT9ttYspSKUulLJWyVMpSKUulLNVGsrl30yxvQgfle9MfpfleP/KVQaPonTSjD7RgUpZKWSplqZSlUpZKWSplqTaWLXo/zc/SrC2cdvOhMSrv/kaaHy44tcUpS6UslbJUylIpS6UslbJUp5Vt7YM0053vd9I/8yMY9zc+naaUpVKWSlkqZamUpVKWSlmq6yF7HVOWSlkqZamUpVKWSlkqZamUpVKWSlkqZamUpVKWSlkqZamUpVKWSlkqZamUpVKWSlkqZamUpVKWSlkqZamUpVKWSlkqZamUpVKWSlkqZamUpVKWSlkqZan+A3VYCX33WK1lAAAAAElFTkSuQmCC" alt="">
+<div class="brand"><h1>BOBR</h1><div class="sub" id="brandsub">Board for Operations · Benchmarks · Roster</div></div>
 
-  <!-- PŘIHLÁŠENÍ -->
-  <section id="login" class="screen">
-    <div class="brand brand--stack">
-      <img class="logo" src="logo.png" alt="BOBR — Board for Operations, Benchmarks and Roster">
-      <div class="sub">Board for Operations, Benchmarks and Roster</div>
-    </div>
-    <div class="card">
-      <div class="field">
-        <label for="email">E-mail</label>
-        <input id="email" type="email" autocomplete="username" autofocus>
-      </div>
-      <div class="field">
-        <label for="pass">Heslo</label>
-        <input id="pass" type="password" autocomplete="current-password">
-      </div>
-      <button class="btn" id="loginBtn">Přihlásit se</button>
-      <div class="err" id="loginErr"></div>
-    </div>
-  </section>
+<!-- horní lišta (menu) -->
+<div class="topbar"><span class="who" id="who"></span><button class="pxbtn" id="logout">Odhlásit</button></div>
 
-  <!-- VYNUCENÁ ZMĚNA HESLA -->
-  <section id="changepw" class="screen">
-    <div class="brand brand--stack">
-      <img class="logo" src="logo.png" alt="BOBR">
-      <div class="sub">Nastav si nové heslo</div>
-    </div>
-    <div class="card" style="max-width:340px;margin:0 auto">
-      <div class="field">
-        <label for="np1">Nové heslo</label>
-        <input id="np1" type="password" autocomplete="new-password">
-      </div>
-      <div class="field">
-        <label for="np2">Nové heslo znovu</label>
-        <input id="np2" type="password" autocomplete="new-password">
-      </div>
-      <button class="btn" id="cpBtn">Uložit a pokračovat</button>
-      <div class="err" id="cpErr"></div>
-    </div>
-  </section>
+<!-- klikatelné klády (menu) -->
+<div id="overlay"></div>
+<div id="emptyNote">Zatím nemáš přístup k žádné aplikaci.<br>Požádej správce o přidělení práv.</div>
 
-  <!-- MENU APLIKACÍ -->
-  <section id="menu" class="screen">
-    <div class="topbar">
-      <div class="brand" style="margin:0">
-        <img class="logo logo-sm" src="logo.png" alt="BOBR">
-        <div><div class="wm">BOBR</div><div class="sub">řídicí panel</div></div>
-      </div>
-      <div style="display:flex; align-items:center; gap:14px">
-        <span class="who" id="who"></span>
-        <button class="logout" id="logoutBtn">Odhlásit</button>
-      </div>
-    </div>
-    <div class="grid" id="grid"></div>
-  </section>
+<!-- PŘIHLÁŠENÍ -->
+<div class="authwrap" id="login">
+  <div class="card">
+    <div class="hd">Přihlášení</div>
+    <div class="field"><label for="email">E-mail</label><input id="email" type="email" autocomplete="username" autofocus></div>
+    <div class="field"><label for="pass">Heslo</label><input id="pass" type="password" autocomplete="current-password"></div>
+    <button class="btn" id="loginBtn">Přihlásit se</button>
+    <div class="err" id="loginErr"></div>
+  </div>
+  <div class="foot">Integraf · interní portál</div>
+</div>
+
+<!-- VYNUCENÁ ZMĚNA HESLA -->
+<div class="authwrap" id="changepw">
+  <div class="card">
+    <div class="hd">Nastav si nové heslo</div>
+    <div class="field"><label for="np1">Nové heslo</label><input id="np1" type="password" autocomplete="new-password"></div>
+    <div class="field"><label for="np2">Nové heslo znovu</label><input id="np2" type="password" autocomplete="new-password"></div>
+    <button class="btn" id="cpBtn">Uložit a pokračovat</button>
+    <div class="err" id="cpErr"></div>
+  </div>
+</div>
 
 <script src="api.js"></script>
 <script>
-  /* Seznam aplikací. Novou přidáš jedním řádkem sem + řádkem do tabulky permissions.
-     mono = krátká značka v dlaždici (2–3 znaky). */
+  /* Aplikace = klády. Novou přidáš jedním řádkem sem + řádkem do admin.html. */
   const APPS = [
-    { key:"kpi",          mono:"KPI", name:"KPI",                  sub:"ukazatele výroby",      url:"kpi.html" },
-    { key:"produktivita", mono:"PR",  name:"Produktivita",         sub:"produktivita strojů",   url:"produktivita.html" },
-    { key:"smeny",        mono:"SM",  name:"Obsazení směn",        sub:"plánování a pokrytí",   url:"smeny.html" },
-    { key:"stroje",       mono:"TS",  name:"Tiskové stroje",       sub:"analýza a přehledy",    url:"stroje.html" },
-    { key:"hodnoceni",    mono:"HZ",  name:"Hodnocení zaměstnanců",sub:"body a odměny",         url:"hodnoceni.html" },
-    { key:"kalkulacka",   mono:"KM",  name:"Kalkulačka materiálu", sub:"archy ↔ kg ↔ metry",   url:"kalkulacka.html" },
+    { key:"kpi",          c:"#2f74ec", name:"KPI",                  sub:"ukazatele výroby",    url:"kpi.html" },
+    { key:"produktivita", c:"#8b5cf6", name:"Produktivita",         sub:"produktivita strojů", url:"produktivita.html" },
+    { key:"smeny",        c:"#e8a33d", name:"Obsazení směn",        sub:"plánování a pokrytí", url:"smeny.html" },
+    { key:"stroje",       c:"#14b8a6", name:"Tiskové stroje",       sub:"analýza a přehledy",  url:"stroje.html" },
+    { key:"hodnoceni",    c:"#ec5a92", name:"Hodnocení zaměstnanců",sub:"body a odměny",       url:"hodnoceni.html" },
+    { key:"kalkulacka",   c:"#38b24d", name:"Kalkulačka materiálu", sub:"archy ↔ kg ↔ metry", url:"kalkulacka.html" },
+    { key:"palety",       c:"#ffffff", name:"Paletové popisky",     sub:"etikety na palety",   url:"paletove-popisky.html" },
   ];
-
   const $ = s => document.querySelector(s);
-  const show = id => document.querySelectorAll(".screen").forEach(s => s.classList.toggle("on", s.id === id));
+  function hx(h){h=h.replace('#','');return [parseInt(h.substr(0,2),16),parseInt(h.substr(2,2),16),parseInt(h.substr(4,2),16)];}
+  function inkFor(hex){const[r,g,b]=hx(hex);return (0.299*r+0.587*g+0.114*b)/255>0.62?'#15171b':'#fff';}
+  function roleColor(r){ return r==="admin"?"#5f6b78" : r==="editace"?"#2f8f46" : "#b8860b"; }
+  let SETTINGS=null, LOGS=[], geom=[];
 
-  async function boot(){
-    _me = null;                       // vždy čerstvý stav (kvůli must_change_pw)
-    const me = await getMe();
-    if(!me){ show("login"); $("#email").focus(); return; }
-    if(me.must_change_pw){ show("changepw"); $("#np1").focus(); return; }
-    renderMenu(me); show("menu");
+  const sky=$("#sky"), sx=sky.getContext("2d"), moon=$("#moon");
+  function rnd(seed){ return function(){ seed=(seed*9301+49297)%233280; return seed/233280; }; }
+  function setMode(m){ document.body.className="mode-"+m; }
+
+  function layout(n){
+    const W=innerWidth,H=innerHeight,N=Math.max(n,1),ov=12,bottom=H+6,avail=bottom-270;
+    let Lh=Math.min(88,Math.max(50,avail/N+ov));
+    const topY=bottom-(N*(Lh-ov)+ov);
+    geom=[]; for(let i=0;i<N;i++) geom.push({y:topY+i*(Lh-ov),h:Lh});
+    return {W,H,topY,Lh};
+  }
+  function drawLog(y,h,W){
+    const O="#140d06";
+    let g=sx.createLinearGradient(0,y,0,y+h);
+    g.addColorStop(0,"#3f2712");g.addColorStop(.10,"#7a4e23");g.addColorStop(.30,"#a9733c");
+    g.addColorStop(.52,"#8a5a2b");g.addColorStop(.82,"#5e3b1b");g.addColorStop(1,"#35200e");
+    sx.fillStyle=g;sx.fillRect(0,y,W,h);
+    sx.fillStyle=O;sx.fillRect(0,y,W,3);sx.fillRect(0,y+h-3,W,3);
+    const R=rnd(Math.floor(y)*7+3);sx.fillStyle="#5e3b1b";
+    for(let i=0;i<Math.floor(W/22);i++){const lx=R()*(W-40),ly=y+6+R()*(h-14),lw=10+R()*34;sx.globalAlpha=.45+R()*.4;sx.fillRect(lx,ly,lw,2);}sx.globalAlpha=1;
+    sx.fillStyle="rgba(255,235,200,.13)";sx.fillRect(0,y+Math.round(h*0.16),W,3);
+    sx.fillStyle="rgba(210,230,245,.20)";
+    for(let i=0;i<Math.floor(W/60);i++){const fx=Math.random()*W;sx.fillRect(fx,y-2,6+Math.random()*10,2);}
+  }
+  function drawBeaver(cx,baseY,S){
+    S=S||6;const VW=46;const ox=Math.round(cx-VW*S/2),oy=Math.round(baseY-37*S);
+    const P=(x,y,w,h,col)=>{sx.fillStyle=col;sx.fillRect(ox+x*S,oy+y*S,w*S,h*S);};
+    const O="#2a1708",B="#b86a2a",D="#8f4f1d",L="#d1863f",C="#e9c48f",W="#fbf7ec",E="#1a1008",N="#3a2410",T="#6e4a2a",Td="#4a3016",G="#35230f",Pw="#5a3a1c";
+    P(4,22,10,3,O);P(2,24,14,4,O);P(1,27,16,6,O);P(2,32,14,4,O);P(4,35,10,3,O);
+    P(5,23,8,2,T);P(3,25,12,3,T);P(2,28,14,4,T);P(3,32,12,3,T);P(5,35,8,2,T);
+    P(3,31,12,4,Td);P(2,30,14,1,G);P(3,33,12,1,G);
+    P(6,25,1,10,G);P(9,25,1,10,G);P(12,25,1,10,G);
+    P(14,14,20,21,O);P(15,15,18,19,B);P(15,27,18,7,D);P(18,18,13,15,C);
+    P(17,32,6,5,O);P(18,33,4,3,Pw);P(25,32,6,5,O);P(26,33,4,3,Pw);
+    P(14,17,4,10,O);P(15,18,3,8,B);P(16,25,5,4,O);P(17,26,4,2,Pw);
+    P(30,17,4,10,O);P(31,18,3,8,B);P(27,25,5,4,O);P(28,26,4,2,Pw);
+    P(15,2,18,15,O);P(16,3,16,13,B);
+    P(15,1,5,4,O);P(16,2,3,2,D);P(28,1,5,4,O);P(29,2,3,2,D);
+    P(18,8,12,8,L);P(18,6,4,3,W);P(26,6,4,3,W);P(19,7,2,2,E);P(27,7,2,2,E);
+    P(19,6,1,1,W);P(27,6,1,1,W);P(22,9,4,3,O);P(23,9,2,2,N);
+    P(22,12,2,4,O);P(24,12,2,4,O);P(22,12,2,4,W);P(24,12,2,4,W);P(24,12,1,4,O);
+  }
+  function drawScene(){
+    const menu = document.body.classList.contains("mode-menu");
+    const n = menu ? Math.max(LOGS.length,1) : 8;
+    const {W,H,topY}=layout(n);
+    sky.width=W;sky.height=H;sx.imageSmoothingEnabled=false;
+    let g=sx.createLinearGradient(0,0,0,H);
+    g.addColorStop(0,"#0a1430");g.addColorStop(.55,"#0c1c3c");g.addColorStop(1,"#0a1a34");
+    sx.fillStyle=g;sx.fillRect(0,0,W,H);
+    const R=rnd(13);sx.fillStyle="#cdd9f0";
+    for(let i=0;i<110;i++){const x=Math.floor(R()*W),y=Math.floor(R()*Math.min(topY-40,H*.5)),s=R()<.15?4:2;sx.globalAlpha=.35+R()*.6;sx.fillRect(x,y,s,s);}sx.globalAlpha=1;
+    const mw=Math.min(150,W*0.16);moon.style.width=mw+"px";
+    const mx=W-mw*0.5-40,my=70+mw*0.5;moon.style.right="40px";moon.style.top="70px";
+    const gl=sx.createRadialGradient(mx,my,mw*0.42,mx,my,mw*1.12);
+    gl.addColorStop(0,"rgba(228,236,255,.20)");gl.addColorStop(1,"rgba(210,225,255,0)");
+    sx.fillStyle=gl;sx.fillRect(mx-mw*1.3,my-mw*1.3,mw*2.6,mw*2.6);
+    const wy=Math.max(0,topY-64);
+    let wg=sx.createLinearGradient(0,wy,0,topY);wg.addColorStop(0,"rgba(20,60,110,0)");wg.addColorStop(1,"rgba(26,80,140,.65)");
+    sx.fillStyle=wg;sx.fillRect(0,wy,W,topY-wy);
+    sx.fillStyle="rgba(150,185,225,.18)";
+    for(let i=0;i<Math.floor(W/16);i++){const x=Math.random()*W,y=wy+Math.random()*(topY-wy);sx.fillRect(x,y,8+Math.random()*12,2);}
+    sx.fillStyle="rgba(235,240,255,.5)";
+    for(let y=wy;y<topY;y+=6){const ww=22-(y-wy)*.12,off=Math.sin(y*.3)*5;sx.globalAlpha=.08+Math.random()*.05;sx.fillRect(mx-ww/2+off,y,ww,3);}sx.globalAlpha=1;
+    sx.fillStyle="rgba(235,245,255,.6)";sx.fillRect(0,topY-3,W,3);
+    geom.forEach(gg=>drawLog(gg.y,gg.h,W));
+    if(menu){
+      const S=Math.max(4, Math.min(6, Math.floor((topY-96)/37)));
+      drawBeaver(W/2, topY+6, S);
+    }else{
+      const mode = document.body.classList.contains("mode-changepw") ? "changepw" : "login";
+      const wrap = document.getElementById(mode);
+      const cardW=wrap.offsetWidth||330, cardH=wrap.offsetHeight||300;
+      wrap.style.top=Math.max(96, topY - Math.round(cardH*0.38))+"px";
+      const cardLeft=0.54*W-cardW/2;
+      let S=Math.max(3,Math.min(6,Math.floor((cardLeft-24)/46)));
+      const bw=46*S; let bcx=Math.max(bw/2+10, cardLeft/2);
+      if(bcx+bw/2 > cardLeft-12) bcx=cardLeft-12-bw/2;
+      drawBeaver(bcx, topY+6, S);
+    }
+  }
+  function placeOverlay(){
+    const W=innerWidth, ov=$("#overlay"); ov.innerHTML="";
+    LOGS.forEach((a,i)=>{
+      const gg=geom[i]; if(!gg) return;
+      const el=document.createElement(a.url?"a":"div");
+      if(a.url) el.href=a.url;
+      el.className="loghit"+(a.admin?" admin":"");
+      el.style.top=gg.y+"px"; el.style.height=gg.h+"px"; el.style.width=W+"px";
+      const cc=a.admin? "#59636f" : ((SETTINGS&&SETTINGS.colors&&SETTINGS.colors[a.key])||a.c);
+      el.innerHTML='<span class="ring"></span>'+
+        '<span class="chip name" style="--cc:'+cc+';--ci:'+inkFor(a.admin?"#59636f":cc)+'">'+
+          '<span class="nm">'+a.name+'</span>'+(a.sub?'<span class="ds">'+a.sub+'</span>':'')+
+        '</span>'+
+        (a.rl?'<span class="chip role" style="--rc:'+roleColor(a.rl)+'">'+a.rl+'</span>':'');
+      ov.appendChild(el);
+    });
+  }
+  function render(){ drawScene(); if(document.body.classList.contains("mode-menu")) placeOverlay(); }
+
+  function buildLogs(me){
+    const roleBy = Object.fromEntries((me.permissions||[]).map(p=>[p.app_key,p.role]));
+    const isAdmin = !!me.is_admin;
+    const vis = isAdmin ? APPS.slice() : APPS.filter(a=>roleBy[a.key]);
+    LOGS = vis.map(a=>({...a, rl: isAdmin?"admin":(roleBy[a.key]==="edit"?"editace":"náhled")}));
+    if(isAdmin) LOGS.push({name:"Správa uživatelů", sub:"účty a přístupová práva", url:"admin.html", admin:true});
   }
 
-  async function changePw(){
-    const a = $("#np1").value, b = $("#np2").value;
-    $("#cpErr").textContent = "";
-    if(a.length < 4){ $("#cpErr").textContent = "Heslo musí mít aspoň 4 znaky."; return; }
-    if(a !== b){ $("#cpErr").textContent = "Hesla se neshodují."; return; }
-    $("#cpBtn").disabled = true;
-    const r = await fetch("/api/change-password", { method:"POST", credentials:"include",
-      headers:{"Content-Type":"application/json"}, body:JSON.stringify({ new_password:a }) });
-    $("#cpBtn").disabled = false;
-    if(!r.ok){ $("#cpErr").textContent = "Změna se nezdařila, zkus to znovu."; return; }
-    $("#np1").value = ""; $("#np2").value = "";
-    boot();
+  async function boot(){
+    _me=null;
+    const me = await getMe();
+    if(!me){ setMode("login"); $("#brandsub").textContent="Board for Operations · Benchmarks · Roster"; render(); $("#email").focus(); return; }
+    if(me.must_change_pw){ setMode("changepw"); $("#brandsub").textContent="Nastav si nové heslo"; render(); $("#np1").focus(); return; }
+    try{ const r=await fetch("/api/settings",{credentials:"include"}); if(r.ok) SETTINGS=(await r.json()).settings; }catch(e){}
+    buildLogs(me);
+    $("#who").innerHTML="Přihlášen: <b>"+(me.email||"")+"</b>";
+    $("#brandsub").textContent="řídicí panel · Integraf";
+    $("#emptyNote").style.display = (LOGS.length? "none":"block");
+    setMode("menu"); render();
   }
 
   async function login(){
-    const email = $("#email").value.trim();
-    const password = $("#pass").value;
-    $("#loginErr").textContent = "";
-    $("#loginBtn").disabled = true;
-    const ok = await apiLogin(email, password);
-    $("#loginBtn").disabled = false;
-    if(!ok){ $("#loginErr").textContent = "Přihlášení se nezdařilo. Zkontroluj e-mail a heslo."; return; }
+    const email=$("#email").value.trim(), password=$("#pass").value;
+    $("#loginErr").textContent=""; $("#loginBtn").disabled=true;
+    const ok=await apiLogin(email,password);
+    $("#loginBtn").disabled=false;
+    if(!ok){ $("#loginErr").textContent="Přihlášení se nezdařilo. Zkontroluj e-mail a heslo."; return; }
     boot();
   }
-
-  function renderMenu(me){
-    $("#who").innerHTML = "Přihlášen: <b>" + (me.email || "") + "</b>";
-    const roleBy = Object.fromEntries((me.permissions || []).map(p => [p.app_key, p.role]));
-    const isAdmin = !!me.is_admin;
-    const visible = isAdmin ? APPS : APPS.filter(a => roleBy[a.key]);
-    const grid = $("#grid");
-    if(!visible.length && !isAdmin){ grid.innerHTML = '<div class="empty">Zatím nemáš přístup k žádné aplikaci. Požádej správce o přidělení práv.</div>'; return; }
-    grid.innerHTML = visible.map(a => {
-      const role = isAdmin ? "edit" : roleBy[a.key];
-      const rl = isAdmin ? "admin" : (role === "edit" ? "editace" : "náhled");
-      return `<a class="tile" href="${a.url}">
-        <div class="swatch">${a.mono}</div>
-        <div>
-          <div class="nm">${a.name}</div>
-          <div class="ds">${a.sub}</div>
-          <span class="rl ${role}">${rl}</span>
-        </div>
-      </a>`;
-    }).join("");
-
-    if(me.is_admin){
-      grid.innerHTML += `<a class="tile admin" href="admin.html">
-        <div class="swatch">⚙</div>
-        <div>
-          <div class="nm">Správa uživatelů</div>
-          <div class="ds">účty a přístupová práva</div>
-          <span class="rl edit">admin</span>
-        </div>
-      </a>`;
-    }
+  async function changePw(){
+    const a=$("#np1").value, b=$("#np2").value; $("#cpErr").textContent="";
+    if(a.length<4){ $("#cpErr").textContent="Heslo musí mít aspoň 4 znaky."; return; }
+    if(a!==b){ $("#cpErr").textContent="Hesla se neshodují."; return; }
+    $("#cpBtn").disabled=true;
+    const r=await fetch("/api/change-password",{method:"POST",credentials:"include",headers:{"Content-Type":"application/json"},body:JSON.stringify({new_password:a})});
+    $("#cpBtn").disabled=false;
+    if(!r.ok){ $("#cpErr").textContent="Změna se nezdařila, zkus to znovu."; return; }
+    $("#np1").value=""; $("#np2").value=""; boot();
   }
 
-  $("#loginBtn").onclick = login;
-  $("#pass").addEventListener("keydown", e => { if(e.key === "Enter") login(); });
-  $("#email").addEventListener("keydown", e => { if(e.key === "Enter") $("#pass").focus(); });
-  $("#logoutBtn").onclick = () => signOut();
-  $("#cpBtn").onclick = changePw;
-  $("#np2").addEventListener("keydown", e => { if(e.key === "Enter") changePw(); });
-  $("#np1").addEventListener("keydown", e => { if(e.key === "Enter") $("#np2").focus(); });
-
+  $("#loginBtn").onclick=login;
+  $("#pass").addEventListener("keydown",e=>{ if(e.key==="Enter") login(); });
+  $("#email").addEventListener("keydown",e=>{ if(e.key==="Enter") $("#pass").focus(); });
+  $("#cpBtn").onclick=changePw;
+  $("#np1").addEventListener("keydown",e=>{ if(e.key==="Enter") $("#np2").focus(); });
+  $("#np2").addEventListener("keydown",e=>{ if(e.key==="Enter") changePw(); });
+  $("#logout").onclick=()=>signOut();
+  addEventListener("resize", render);
+  moon.onload=render;
   boot();
 </script>
 </body>

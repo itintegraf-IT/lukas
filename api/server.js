@@ -221,6 +221,25 @@ app.get("/api/activity", requireAdmin, async (req, res) => {
   } catch (e) { console.error(e); res.status(500).json({ error: "server" }); }
 });
 
+// --- vzhled menu (barvy + písmo): čte každý přihlášený, ukládá jen admin ---
+app.get("/api/settings", requireLogin, async (req, res) => {
+  try {
+    const [rows] = await pool.query("SELECT data FROM app_data WHERE app_key='__appearance'");
+    res.json({ settings: rows.length ? JSON.parse(rows[0].data) : null });
+  } catch (e) { console.error(e); res.status(500).json({ error: "server" }); }
+});
+app.post("/api/settings", requireAdmin, async (req, res) => {
+  try {
+    const json = JSON.stringify(req.body || {});
+    await pool.query(
+      "INSERT INTO app_data (app_key, data, updated_by) VALUES ('__appearance',?,?) " +
+      "ON DUPLICATE KEY UPDATE data=VALUES(data), updated_by=VALUES(updated_by)",
+      [json, req.session.user.id]);
+    logAct(req.session.user, "settings", "vzhled menu");
+    res.json({ ok: true });
+  } catch (e) { console.error(e); res.status(500).json({ error: "server" }); }
+});
+
 // --- statické soubory (stejná doména jako API) ---
 app.use(express.static(path.join(__dirname, "..", "public")));
 

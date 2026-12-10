@@ -107,9 +107,30 @@
   barApi = BOBR.mountBar({ appName: window.BOBR_APP_NAME || "", role: rl });
 
   var ready = function(fn){ (document.readyState === "loading") ? document.addEventListener("DOMContentLoaded", fn) : fn(); };
-  if (!isAdmin) ready(function(){
-    (window.BOBR_RESTORE_HIDE || []).forEach(function(sel){
-      document.querySelectorAll(sel).forEach(function(el){ el.style.display = "none"; });
-    });
+  ready(function(){
+    if (!isAdmin) {
+      (window.BOBR_RESTORE_HIDE || []).forEach(function(sel){
+        document.querySelectorAll(sel).forEach(function(el){ el.style.display = "none"; });
+      });
+    }
+    // Režim náhledu: zamkni editační prvky. (Data chrání i server – uložení bez práva edit vrací 403;
+    // tohle je proto, aby bylo jasné, že v náhledu editovat nejde, a nešlo to ani zkoušet.)
+    if (!canEdit) {
+      var st = document.createElement("style");
+      st.textContent =
+        "body.bobr-ro input,body.bobr-ro select,body.bobr-ro textarea," +
+        "body.bobr-ro button,body.bobr-ro [contenteditable='true']" +
+        "{pointer-events:none!important;opacity:.6!important;cursor:not-allowed!important}" +
+        "#bobr-bar,#bobr-bar *{pointer-events:auto!important;opacity:1!important}";
+      document.head.appendChild(st);
+      document.body.classList.add("bobr-ro");
+      var rb = document.createElement("div");
+      rb.textContent = "Režim náhledu — úpravy nejsou povolené.";
+      rb.style.cssText = "background:#f6e7cf;color:#7a5b12;padding:8px 14px;text-align:center;" +
+        "font:600 13px/1.4 -apple-system,BlinkMacSystemFont,'Segoe UI',system-ui,sans-serif";
+      var bar = document.getElementById("bobr-bar");
+      if (bar && bar.parentNode) bar.parentNode.insertBefore(rb, bar.nextSibling);
+      else document.body.insertBefore(rb, document.body.firstChild);
+    }
   });
 })();

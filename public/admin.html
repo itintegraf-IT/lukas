@@ -94,6 +94,21 @@
       </div>
       <div class="msg" id="actMsg"></div>
     </div>
+
+    <div class="card">
+      <h2>Vzhled menu</h2>
+      <div id="appColors" style="display:flex;flex-wrap:wrap;gap:12px 22px;margin-bottom:16px"></div>
+      <div class="field" style="max-width:280px">
+        <label>Písmo názvů aplikací</label>
+        <select id="fontSel"></select>
+      </div>
+      <div style="display:flex;gap:10px;margin-top:16px;flex-wrap:wrap">
+        <button class="btn" id="saveAppear">Uložit vzhled</button>
+        <button class="btn ghost" id="resetAppear">Obnovit výchozí</button>
+      </div>
+      <div class="msg" id="appearMsg"></div>
+      <p style="color:var(--muted);font-size:12px;margin-top:10px">Platí pro úvodní panel (dlaždice aplikací). Změna se projeví všem po načtení panelu (Ctrl+F5).</p>
+    </div>
   </div>
 
   <div id="noaccess" class="noaccess" style="display:none">
@@ -103,7 +118,7 @@
 
 <script src="api.js"></script>
 <script>
-  const APPS = [["kpi","KPI"],["produktivita","Produktivita"],["smeny","Směny"],["stroje","Stroje"],["hodnoceni","Hodnocení"],["kalkulacka","Kalkulačka"]];
+  const APPS = [["kpi","KPI"],["produktivita","Produktivita"],["smeny","Směny"],["stroje","Stroje"],["hodnoceni","Hodnocení"],["kalkulacka","Kalkulačka"],["palety","Palety"]];
   const $ = s => document.querySelector(s);
   let meId = null;
 
@@ -119,7 +134,34 @@
 
   function esc(s){ return String(s).replace(/[&<>"]/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
   function fmtDate(s){ if(!s) return "—"; const d=new Date(s); return isNaN(d) ? "—" : d.toLocaleString("cs-CZ",{day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"}); }
-  const ACTIONS = { login:"přihlášení", password_change:"změna hesla", password_reset:"reset hesla", user_create:"nový uživatel", user_delete:"smazán uživatel", user_admin:"změna admina", perm_set:"právo nastaveno", perm_remove:"právo odebráno" };
+  const ACTIONS = { login:"přihlášení", password_change:"změna hesla", password_reset:"reset hesla", user_create:"nový uživatel", user_delete:"smazán uživatel", user_admin:"změna admina", perm_set:"právo nastaveno", perm_remove:"právo odebráno", settings:"změna vzhledu" };
+
+  /* --- vzhled menu (barvy + písmo) --- */
+  const APP_META = [["kpi","KPI","#2f74ec"],["produktivita","Produktivita","#8b5cf6"],["smeny","Obsazení směn","#e8a33d"],
+    ["stroje","Tiskové stroje","#14b8a6"],["hodnoceni","Hodnocení","#ec5a92"],["kalkulacka","Kalkulačka","#38b24d"],
+    ["palety","Paletové popisky","#ffffff"]];
+  const FONT_OPTS = [["sans","Výchozí (bezpatkové)"],["mono","Space Mono (technické)"],["archivo","Archivo (výrazné)"],["serif","Patkové (Georgia)"]];
+
+  async function loadAppearance(){
+    const { ok, data } = await api("/settings");
+    const s = (ok && data && data.settings) || {};
+    const colors = s.colors || {};
+    $("#appColors").innerHTML = APP_META.map(([k,label,def])=>
+      `<label style="display:flex;align-items:center;gap:9px;font-size:13px">
+         <input type="color" data-app="${k}" value="${colors[k]||def}" style="width:42px;height:30px;border:1px solid var(--line);background:none;padding:2px;cursor:pointer">
+         ${label}</label>`).join("");
+    $("#fontSel").innerHTML = FONT_OPTS.map(([id,label])=>`<option value="${id}" ${((s.font||'sans')===id)?'selected':''}>${label}</option>`).join("");
+  }
+  async function saveAppearance(){
+    const colors={}; document.querySelectorAll('#appColors input[data-app]').forEach(i=>colors[i.dataset.app]=i.value);
+    const { ok } = await api("/settings","POST",{colors, font:$("#fontSel").value});
+    flash($("#appearMsg"), ok, ok?"Uloženo. Panel se aktualizuje po načtení (Ctrl+F5).":"Uložení se nezdařilo.");
+  }
+  async function resetAppearance(){
+    const { ok } = await api("/settings","POST",{});
+    if(ok) loadAppearance();
+    flash($("#appearMsg"), ok, ok?"Obnoveno na výchozí.":"Nepodařilo se.");
+  }
 
   async function loadActivity(){
     const { ok, data } = await api("/activity?limit=60");
@@ -139,8 +181,11 @@
     $("#app").style.display="block";
     $("#logoutBtn").onclick = ()=>signOut("index.html");
     $("#addBtn").onclick = addUser;
+    $("#saveAppear").onclick = saveAppearance;
+    $("#resetAppear").onclick = resetAppearance;
     loadUsers();
     loadActivity();
+    loadAppearance();
   }
 
   async function loadUsers(){
