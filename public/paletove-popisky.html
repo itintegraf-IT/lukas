@@ -1544,9 +1544,13 @@ $('btnExport').onclick = () => {
   const blob = new Blob([JSON.stringify(store.get(K.db,{v:1,recs:{}}), null, 1)], {type:'application/json'});
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `paletovky_zaloha_${today()}.json`; a.click();
 };
-$('btnImport').onclick = () => $('importIn').click();
+$('btnImport').onclick = () => {
+  if (!window.BOBR_IS_ADMIN){ alert('Nahrávat a obnovovat zálohu může jen administrátor.'); return; }
+  $('importIn').click();
+};
 $('importIn').onchange = async e => {
   const f = e.target.files[0]; e.target.value=''; if (!f) return;
+  if (!window.BOBR_IS_ADMIN){ alert('Nahrávat a obnovovat zálohu může jen administrátor.'); return; }
   try{
     const d = JSON.parse(await f.text()); if (!d || !d.recs) throw new Error('Soubor není záloha paletovek.');
     const n = Object.keys(d.recs).length;
